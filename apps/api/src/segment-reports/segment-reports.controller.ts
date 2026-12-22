@@ -11,7 +11,10 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 import { SegmentReportsService } from './segment-reports.service';
-import { CreateSegmentReportDto, UpdateSegmentReportDto } from './dto/segment-report.dto';
+import {
+  CreateSegmentReportDto,
+  UpdateSegmentReportDto,
+} from './dto/segment-report.dto';
 
 @Controller('segment-reports')
 export class SegmentReportsController {

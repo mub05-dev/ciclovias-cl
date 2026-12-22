@@ -1,6 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateSegmentReportDto, UpdateSegmentReportDto } from './dto/segment-report.dto';
+import {
+  CreateSegmentReportDto,
+  UpdateSegmentReportDto,
+} from './dto/segment-report.dto';
 
 @Injectable()
 export class SegmentReportsService {
@@ -11,7 +14,9 @@ export class SegmentReportsService {
   }
 
   async findAll() {
-    return this.prisma.tramoCalidad.findMany({ orderBy: { createdAt: 'desc' } });
+    return this.prisma.tramoCalidad.findMany({
+      orderBy: { createdAt: 'desc' },
+    });
   }
 
   async findByEdge(edgeId: number) {
