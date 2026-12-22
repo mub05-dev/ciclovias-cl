@@ -109,7 +109,8 @@ M05 is partially complete as of 2026-12-22. Remaining work is blocked on infrast
 - `infra/bootstrap-ec2.sh` — EC2 bootstrap script (still valid if EC2 is ever used)
 - **CORS (#36, PR #43)** — `apps/api/src/main.ts` reads `CORS_ORIGIN` (comma-separated, trailing slashes stripped) and `PORT`; wired into `docker-compose.prod.yml` and env templates.
 - **CI (#38, PR #43)** — `.github/workflows/ci.yml` runs on every PR and push to `main`: `npm ci`, `prisma generate`, API `lint:check`, web/ui lint, type-check (web, ui, api), API unit tests, build (web, api). Green on `main`.
-- **Routing tests (PR #44)** — unit tests for `RouteRequestDto` validation and `RoutingService` (Prisma mocked: snap limits, same-node, no-route, SQL per mode). They check the SQL as text; nothing runs against real PostGIS/pgRouting yet. Also fixed: missing `origin`/`destination` now returns 400 (`@IsDefined()`), not 500.
+- **Routing tests (PR #44)** — unit tests for `RouteRequestDto` validation and `RoutingService` (Prisma mocked: snap limits, same-node, no-route, SQL per mode). They check the SQL as text. Also fixed: missing `origin`/`destination` now returns 400 (`@IsDefined()`), not 500.
+- **Routing integration tests (PR #45)** — `apps/api/test/integration/`, run with `npm run test:integration -w api` and in the CI job `routing integration (pgRouting)` (service image `pgrouting/pgrouting:16-3.5-3.7`). They build the schema from the real Prisma migrations + `apps/pipeline/scripts/sql/*.sql`, seed an 8-node graph and run `RoutingService` for real (modes, slope direction, oneway, TramoCalidad enrichment, snap and no-route errors). Need `INTEGRATION_DATABASE_URL`; they refuse any database whose name does not end in `_test` (setup drops the tables).
 
 ### Issues #35-42
 
@@ -132,9 +133,10 @@ M05 is partially complete as of 2026-12-22. Remaining work is blocked on infrast
 - Set `CORS_ORIGIN` in the api service to the production web URL (no code change needed anymore).
 - API `npm run lint` uses `--fix` (rewrites files); CI and PR checks should use `npm run lint:check -w api`.
 - `.gitattributes` forces LF for source files; with Windows `autocrlf` CRLF checkouts make prettier fail.
-- Possible next step: a CI job with `pgrouting/pgrouting:16-3.5-3.7` + a small test graph to run the routing SQL for real. `segment-reports` has no tests yet.
+- **Production DB setup is not fully in Prisma migrations.** Besides `prisma migrate deploy`, the database needs `CREATE EXTENSION pgrouting`, `apps/pipeline/scripts/sql/rename_tramo_calidad.sql`, `pgr_createTopology('edges', 0.00001, 'geom', 'id', 'source', 'target')` after loading data, and `snap_to_nearest_node.sql`. `apps/api/test/integration/test-db.ts` is the executable recipe — follow it when preparing the Railway database (#35/#39).
+- `segment-reports` has no tests yet.
 - TramoCalidad starts empty in production — Marco registers segments manually after deploy, same workflow as local.
 
 ## Next immediate step
 
-Resume M05 when Marco decides on Railway Hobby plan (~$5/month). Start with #35 (set env vars in Railway dashboard, including `CORS_ORIGIN`), then #39 (deploy pipeline), then #40 (monitoring). Meanwhile: integration tests of the routing SQL against real pgRouting, and `segment-reports` tests.
+Resume M05 when Marco decides on Railway Hobby plan (~$5/month). Start with #35 (set env vars in Railway dashboard, including `CORS_ORIGIN`), then #39 (deploy pipeline), then #40 (monitoring). Meanwhile: `segment-reports` tests.
