@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { SegmentReportsService } from './segment-reports.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -30,6 +31,29 @@ describe('SegmentReportsService', () => {
 
     await expect(service.create(dto)).resolves.toEqual({ id: 9, ...dto });
     expect(tramoCalidad.create).toHaveBeenCalledWith({ data: dto });
+  });
+
+  it('create throws NotFound when the edge does not exist (FK violation)', async () => {
+    tramoCalidad.create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('FK failed', {
+        code: 'P2003',
+        clientVersion: 'test',
+      }),
+    );
+    await expect(
+      service.create({ edgeId: 42, type: 'painted', condition: 'fair' }),
+    ).rejects.toThrow(new NotFoundException('Edge 42 not found.'));
+  });
+
+  it('create rethrows any other database error untouched', async () => {
+    const error = new Prisma.PrismaClientKnownRequestError('boom', {
+      code: 'P2002',
+      clientVersion: 'test',
+    });
+    tramoCalidad.create.mockRejectedValue(error);
+    await expect(
+      service.create({ edgeId: 1, type: 'painted', condition: 'fair' }),
+    ).rejects.toBe(error);
   });
 
   it('findAll returns newest reports first', async () => {
