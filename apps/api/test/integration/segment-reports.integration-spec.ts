@@ -155,10 +155,10 @@ describe('SegmentReportsService against real PostgreSQL', () => {
     );
   });
 
-  it('rejects a report for an edge that does not exist (foreign key)', async () => {
+  it('rejects a report for an edge that does not exist with NotFound', async () => {
     await expect(
       service.create({ edgeId: 999999, type: 'protected', condition: 'good' }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(new NotFoundException('Edge 999999 not found.'));
     const { rowCount } = await pool.query('SELECT 1 FROM tramos_calidad');
     expect(rowCount).toBe(0);
   });

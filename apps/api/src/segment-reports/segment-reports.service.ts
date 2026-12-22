@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   CreateSegmentReportDto,
@@ -10,7 +11,18 @@ export class SegmentReportsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(dto: CreateSegmentReportDto) {
-    return this.prisma.tramoCalidad.create({ data: dto });
+    try {
+      return await this.prisma.tramoCalidad.create({ data: dto });
+    } catch (error) {
+      // P2003: foreign key violation. The only FK on this table is edgeId.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2003'
+      ) {
+        throw new NotFoundException(`Edge ${dto.edgeId} not found.`);
+      }
+      throw error;
+    }
   }
 
   async findAll() {
