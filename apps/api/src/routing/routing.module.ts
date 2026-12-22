@@ -4,6 +4,6 @@ import { RoutingService } from './routing.service';
 
 @Module({
   controllers: [RoutingController],
-  providers: [RoutingService]
+  providers: [RoutingService],
 })
 export class RoutingModule {}

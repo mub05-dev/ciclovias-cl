@@ -7,7 +7,12 @@ import { PrismaModule } from './prisma/prisma.module';
 import { SegmentReportsModule } from './segment-reports/segment-reports.module';
 
 @Module({
-  imports: [ConfigModule.forRoot(), RoutingModule, PrismaModule, SegmentReportsModule],
+  imports: [
+    ConfigModule.forRoot(),
+    RoutingModule,
+    PrismaModule,
+    SegmentReportsModule,
+  ],
   controllers: [AppController],
   providers: [AppService],
 })

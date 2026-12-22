@@ -1,4 +1,10 @@
-import { Body, Controller, HttpCode, Post, ValidationPipe } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  Post,
+  ValidationPipe,
+} from '@nestjs/common';
 import { RoutingService } from './routing.service';
 import { RouteRequestDto } from './dto/route-request.dto';
 import { RouteResponseDto } from './dto/route-response.dto';

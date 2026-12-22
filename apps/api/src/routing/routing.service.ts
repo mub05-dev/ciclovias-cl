@@ -65,8 +65,15 @@ export class RoutingService {
     const costExpression = this.getCostExpression(request.mode);
 
     const result = await this.prisma.$queryRawUnsafe<
-      { edge_id: number; lengthM: number; pendientePct: number | null; geom_json: string; enriched: boolean }[]
-    >(`
+      {
+        edge_id: number;
+        lengthM: number;
+        pendientePct: number | null;
+        geom_json: string;
+        enriched: boolean;
+      }[]
+    >(
+      `
       SELECT
         e.id AS edge_id,
         e."lengthM",
@@ -84,10 +91,15 @@ export class RoutingService {
       ) d
       JOIN edges e ON d.edge = e.id
       ORDER BY d.seq;
-    `, originSnap.nodeId, destinationSnap.nodeId);
+    `,
+      originSnap.nodeId,
+      destinationSnap.nodeId,
+    );
 
     if (!result.length) {
-      throw new NotFoundException('No route could be found between these two points. They may be in disconnected parts of the network.');
+      throw new NotFoundException(
+        'No route could be found between these two points. They may be in disconnected parts of the network.',
+      );
     }
 
     const segments = result.map((row) => ({
