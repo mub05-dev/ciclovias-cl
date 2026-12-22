@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Dummy value: only needed so `prisma generate` / config loading succeeds.
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      NEXT_PUBLIC_MAPBOX_TOKEN: pk.ci-placeholder
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+      TURBO_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Generate Prisma client
+        run: npx prisma generate --schema packages/database/prisma/schema.prisma
+
+      - name: Lint (api, no autofix)
+        run: npm run lint:check -w api
+
+      - name: Lint (web, ui)
+        run: npx turbo run lint --filter=web --filter=@repo/ui
+
+      - name: Type check
+        run: npx turbo run check-types --filter=web --filter=@repo/ui --filter=api
+
+      - name: Unit tests (api)
+        run: npm test -w api
+
+      - name: Build
+        run: npx turbo run build --filter=web --filter=api
