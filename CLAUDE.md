@@ -2,13 +2,13 @@
 
 Bike routing platform for Chile · prioritizes real cycleways, slope and road safety · OSM + PostGIS + pgRouting
 
-## Project status (updated 2026-07-11)
+## Project status (updated 2026-12-22)
 
 - ✅ M01 — Data Pipeline (issues #1-8)
 - ✅ M02 — Routing Engine (issues #9-15)
 - ✅ M03 — Map & Frontend (issues #16-24)
 - ✅ M04 — Enrichment Layer (issues #25-32)
-- ⬜ M05 — Deploy & Observability
+- 🟨 M05 — Deploy & Observability (partial: Dockerfiles, CORS, CI done; hosting-dependent issues blocked)
 
 GitHub Projects kanban board tracks all milestones/issues. Check there for granular task status.
 
@@ -16,7 +16,7 @@ GitHub Projects kanban board tracks all milestones/issues. Check there for granu
 
 Turborepo + npm monorepo:
 - `apps/web` — Next.js 16 + React 19, port 3000. Mapbox GL JS + react-map-gl v8 (`react-map-gl/mapbox`), Tailwind v4 (no config file, `@theme` in `globals.css`).
-- `apps/api` — NestJS, port 4000, CORS enabled for localhost:3000.
+- `apps/api` — NestJS, port 4000 (override with `PORT`). CORS origins come from `CORS_ORIGIN` (comma-separated, default `http://localhost:3000`).
 - `apps/pipeline` — Python scripts for OSM ingestion + elevation data.
 - `packages/database` — `@ciclovias-cl/database`, Prisma schema. `@prisma/client` is a real dependency (not devDependency). Client is hoisted to root `node_modules` via npm workspaces (no custom Prisma `output` path).
 - `packages/types`, `packages/config` — shared code.
@@ -89,7 +89,7 @@ OSM Chile has ~0% coverage on cycleway quality/safety tags (`cycleway`, `surface
 
 ### M05 — Deploy & Observability
 
-M05 is partially complete as of 2026-07-11. Remaining work is blocked on infrastructure cost decision.
+M05 is partially complete as of 2026-12-22. Remaining work is blocked on infrastructure cost decision.
 
 ### Decisions made (2026-07-11)
 
@@ -105,17 +105,20 @@ M05 is partially complete as of 2026-07-11. Remaining work is blocked on infrast
 - `apps/web/next.config.js` — `output: "standalone"` added
 - `.dockerignore` at root
 - `docker-compose.prod.yml` — postgres + api + web, postgres not exposed publicly, api on :4000, web on :3000
-- `.env.prod.example` — template for POSTGRES_USER/PASSWORD/DB, NEXT_PUBLIC_MAPBOX_TOKEN, EC2_PUBLIC_IP
+- `.env.prod.example` — template for POSTGRES_USER/PASSWORD/DB, NEXT_PUBLIC_MAPBOX_TOKEN, EC2_PUBLIC_IP, CORS_ORIGIN
 - `infra/bootstrap-ec2.sh` — EC2 bootstrap script (still valid if EC2 is ever used)
+- **CORS (#36, PR #43)** — `apps/api/src/main.ts` reads `CORS_ORIGIN` (comma-separated, trailing slashes stripped) and `PORT`; wired into `docker-compose.prod.yml` and env templates.
+- **CI (#38, PR #43)** — `.github/workflows/ci.yml` runs on every PR and push to `main`: `npm ci`, `prisma generate`, API `lint:check`, web/ui lint, type-check (web, ui, api), API unit tests, build (web, api). Green on `main`.
+- **Routing tests (PR #44)** — unit tests for `RouteRequestDto` validation and `RoutingService` (Prisma mocked: snap limits, same-node, no-route, SQL per mode). They check the SQL as text; nothing runs against real PostGIS/pgRouting yet. Also fixed: missing `origin`/`destination` now returns 400 (`@IsDefined()`), not 500.
 
-### Remaining issues (#35-42)
+### Issues #35-42
 
 | # | Title | Status |
 |---|---|---|
-| 35 | Set up environment variable management across environments | ⬜ blocked on hosting decision |
-| 36 | Update CORS for production frontend origin | ⬜ blocked on hosting decision (need the URL) |
+| 35 | Set up environment variable management across environments | ⬜ blocked on hosting decision (`CORS_ORIGIN` must be set to the web URL) |
+| 36 | Update CORS for production frontend origin | ✅ done (`CORS_ORIGIN` env; set it to the web URL at deploy) |
 | 37 | Write Dockerfiles for api and web | ✅ done |
-| 38 | CI pipeline: lint/build on PR | ⬜ ready to implement (GitHub Actions) |
+| 38 | CI pipeline: lint/build on PR | ✅ done (`.github/workflows/ci.yml`) |
 | 39 | Deploy pipeline: automated deploy on merge to main | ⬜ blocked on hosting decision |
 | 40 | Basic uptime/error monitoring for /route | ⬜ blocked on hosting decision |
 | 41 | Custom domain + SSL | ⬜ deferred (no domain yet) |
@@ -126,9 +129,12 @@ M05 is partially complete as of 2026-07-11. Remaining work is blocked on infrast
 - `docker-compose.prod.yml` targets a single-host Docker setup (EC2 or similar). For Railway, each service deploys independently via its own Dockerfile — the compose file is not used.
 - Railway deployment: point each service at the repo + Dockerfile path. Set env vars in Railway dashboard. `DATABASE_URL` in api service should reference Railway's internal postgres service URL.
 - `NEXT_PUBLIC_API_URL` is baked at build time (Next.js limitation) — needs the final production URL before building the web image.
-- CORS in `apps/api/src/main.ts` currently hardcoded to `http://localhost:3000` — must update to production web URL before deploy (#36).
+- Set `CORS_ORIGIN` in the api service to the production web URL (no code change needed anymore).
+- API `npm run lint` uses `--fix` (rewrites files); CI and PR checks should use `npm run lint:check -w api`.
+- `.gitattributes` forces LF for source files; with Windows `autocrlf` CRLF checkouts make prettier fail.
+- Possible next step: a CI job with `pgrouting/pgrouting:16-3.5-3.7` + a small test graph to run the routing SQL for real. `segment-reports` has no tests yet.
 - TramoCalidad starts empty in production — Marco registers segments manually after deploy, same workflow as local.
 
 ## Next immediate step
 
-Resume M05 when Marco decides on Railway Hobby plan (~$5/month). Start with #36 (update CORS to production URL) + #35 (set env vars in Railway dashboard), then #38 (GitHub Actions CI), then #39 (deploy pipeline).
+Resume M05 when Marco decides on Railway Hobby plan (~$5/month). Start with #35 (set env vars in Railway dashboard, including `CORS_ORIGIN`), then #39 (deploy pipeline), then #40 (monitoring). Meanwhile: integration tests of the routing SQL against real pgRouting, and `segment-reports` tests.
