@@ -1,4 +1,11 @@
-import { IsEnum, IsNumber, Max, Min, ValidateNested } from 'class-validator';
+import {
+  IsDefined,
+  IsEnum,
+  IsNumber,
+  Max,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 
 export enum RouteMode {
@@ -21,10 +28,12 @@ export class CoordinateDto {
 }
 
 export class RouteRequestDto {
+  @IsDefined()
   @ValidateNested()
   @Type(() => CoordinateDto)
   origin: CoordinateDto;
 
+  @IsDefined()
   @ValidateNested()
   @Type(() => CoordinateDto)
   destination: CoordinateDto;
