@@ -46,3 +46,40 @@ jobs:
 
       - name: Build
         run: npx turbo run build --filter=web --filter=api
+
+  integration:
+    name: routing integration (pgRouting)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: pgrouting/pgrouting:16-3.5-3.7
+        env:
+          POSTGRES_USER: ciclovias
+          POSTGRES_PASSWORD: ciclovias_test
+          POSTGRES_DB: ciclovias_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ciclovias -d ciclovias_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      INTEGRATION_DATABASE_URL: postgresql://ciclovias:ciclovias_test@localhost:5432/ciclovias_test
+      DATABASE_URL: postgresql://ciclovias:ciclovias_test@localhost:5432/ciclovias_test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Generate Prisma client
+        run: npx prisma generate --schema packages/database/prisma/schema.prisma
+
+      - name: Routing integration tests
+        run: npm run test:integration -w api
