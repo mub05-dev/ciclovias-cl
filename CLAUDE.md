@@ -149,4 +149,4 @@ A read-only cross-match against this project's graph (5 comunas, `ETAPA='existen
 
 ## Next immediate step
 
-Resume M05 when Marco decides on Railway Hobby plan (~$5/month). Start with #35 (set env vars in Railway dashboard, including `CORS_ORIGIN`), then #39 (deploy pipeline), then #40 (monitoring). Meanwhile (no hosting needed): candidate-verification queue from the SECTRA official cycleway dataset (see below).
+Resume M05 when Marco decides on Railway Hobby plan (~$5/month). Start with #35 (set env vars in Railway dashboard, including `CORS_ORIGIN`), then #39 (deploy pipeline), then #40 (monitoring). Meanwhile (no hosting needed): candidate-verification queue from the SECTRA official cycleway dataset (see the SECTRA section above).
