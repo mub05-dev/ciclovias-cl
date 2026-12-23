@@ -111,6 +111,7 @@ M05 is partially complete as of 2026-12-22. Remaining work is blocked on infrast
 - **CI (#38, PR #43)** — `.github/workflows/ci.yml` runs on every PR and push to `main`: `npm ci`, `prisma generate`, API `lint:check`, web/ui lint, type-check (web, ui, api), API unit tests, build (web, api). Green on `main`.
 - **Routing tests (PR #44)** — unit tests for `RouteRequestDto` validation and `RoutingService` (Prisma mocked: snap limits, same-node, no-route, SQL per mode). They check the SQL as text. Also fixed: missing `origin`/`destination` now returns 400 (`@IsDefined()`), not 500.
 - **Routing integration tests (PR #45)** — `apps/api/test/integration/`, run with `npm run test:integration -w api` and in the CI job `routing integration (pgRouting)` (service image `pgrouting/pgrouting:16-3.5-3.7`). They build the schema from the real Prisma migrations + `apps/pipeline/scripts/sql/*.sql`, seed an 8-node graph and run `RoutingService` for real (modes, slope direction, oneway, TramoCalidad enrichment, snap and no-route errors). Need `INTEGRATION_DATABASE_URL`; they refuse any database whose name does not end in `_test` (setup drops the tables).
+- **Segment-reports tests (PR #47) and fix (PR #48)** — unit tests (DTO, service, HTTP status codes via supertest) plus integration tests against real PostgreSQL. `POST /segment-reports` for a non-existent `edgeId` now returns 404 (Prisma `P2003` mapped to `NotFoundException`), not 500. `POST` returns 200 (not 201) on purpose.
 
 ### Issues #35-42
 
@@ -134,9 +135,18 @@ M05 is partially complete as of 2026-12-22. Remaining work is blocked on infrast
 - API `npm run lint` uses `--fix` (rewrites files); CI and PR checks should use `npm run lint:check -w api`.
 - `.gitattributes` forces LF for source files; with Windows `autocrlf` CRLF checkouts make prettier fail.
 - **Production DB setup is not fully in Prisma migrations.** Besides `prisma migrate deploy`, the database needs `CREATE EXTENSION pgrouting`, `apps/pipeline/scripts/sql/rename_tramo_calidad.sql`, `pgr_createTopology('edges', 0.00001, 'geom', 'id', 'source', 'target')` after loading data, and `snap_to_nearest_node.sql`. `apps/api/test/integration/test-db.ts` is the executable recipe — follow it when preparing the Railway database (#35/#39).
-- `segment-reports` has no tests yet.
 - TramoCalidad starts empty in production — Marco registers segments manually after deploy, same workflow as local.
+
+## Official cycleway dataset (SECTRA) — evaluated 2026-12-22
+
+Ministerio de Transportes publishes "Visor de Ciclovías Chile", backed by a public query-only ArcGIS FeatureServer (`services6.arcgis.com/feQ9HId8vmgonvvD/arcgis/rest/services/CICLOV_validVisor_WFL1/FeatureServer/0`, 4,850 segments nationwide). Fields: `TIPO`, `CARAC_FUNC`, `EMPLAZA_TEX`, `ETAPA`, `YEAR_EJECUCION`, `FUENTE_ACTUALIZA`. No condition or lighting. No license declared (attribution to the Ministry only).
+
+A read-only cross-match against this project's graph (5 comunas, `ETAPA='existentes'`: 167 segments, 181 km) showed:
+- It is a useful **candidate layer**, not an import source. Matching is noisy: parallel carriageways inflate edge-km (12 m buffer: 241 km of edges; 25 m: 343 km), so figures are upper bounds.
+- ~73 km of matched edges are already OSM `highway=cycleway`; ~146 km are tertiary/secondary/primary/residential edges scored 1.5-3.0 that the app likely undervalues. Most official segments are `calzada`, which does not distinguish painted from protected.
+- None of the 4 `protected` reports matches an existing official segment (two sit on segments listed as planificadas/diseño in San Miguel), so the official data may lag reality.
+- Decision: do not overwrite `TramoCalidad`. If integrated, use a separate low-confidence layer (`source` column or new table). Check the license before redistributing publicly.
 
 ## Next immediate step
 
-Resume M05 when Marco decides on Railway Hobby plan (~$5/month). Start with #35 (set env vars in Railway dashboard, including `CORS_ORIGIN`), then #39 (deploy pipeline), then #40 (monitoring). Meanwhile: `segment-reports` tests.
+Resume M05 when Marco decides on Railway Hobby plan (~$5/month). Start with #35 (set env vars in Railway dashboard, including `CORS_ORIGIN`), then #39 (deploy pipeline), then #40 (monitoring). Meanwhile (no hosting needed): candidate-verification queue from the SECTRA official cycleway dataset (see the SECTRA section above).
